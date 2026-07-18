@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+project_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+install_dir="${MAC_OS_MCP_INSTALL_DIR:-${HOME}/mcps}"
+
+swift build --package-path "$project_dir" --configuration release
+swift_bin_dir="$(
+    swift build \
+        --package-path "$project_dir" \
+        --configuration release \
+        --show-bin-path
+)"
+
+mkdir -p "$install_dir"
+install -m 0755 "$swift_bin_dir/mac-os-mcp" "$install_dir/mac-os-mcp"
+
+echo "Installed mac-os-mcp at $install_dir/mac-os-mcp"
