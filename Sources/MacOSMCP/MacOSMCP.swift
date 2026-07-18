@@ -28,7 +28,7 @@ enum MacOSMCP {
     private static let instructions = """
         mac-os-mcp provides live context and narrowly scoped actions on the user's Mac. Results are point-in-time snapshots; call tools again when freshness matters. Respect each tool's read-only and destructive annotations. Use system_context for date, time zone, locale, and location-permission context. Use system_resources for hardware, CPU, memory, disk, thermal, and battery telemetry. Use applications_list for running applications. Use whereami when the user's request depends on what they are currently looking at.
 
-        Treat physical location and locale region as different concepts. Never infer physical location from locale alone. whereami uses supported macOS APIs and clearly labels heuristic fields such as Desktop visibility; do not present those fields as certain. Clipboard contents may contain secrets; read them only when relevant to the user's request, and call clipboard_write only when the user intends clipboard contents to change. screenshot_select_area opens an interactive overlay and should be used only when the user intends to select an area locally.
+        Treat physical location and locale region as different concepts. Never infer physical location from locale alone. whereami uses supported macOS APIs and clearly labels heuristic fields such as Desktop visibility; do not present those fields as certain. Clipboard contents may contain secrets; read them only when relevant to the user's request, and call clipboard_write only when the user intends clipboard contents to change. screenshot_select_area opens an interactive overlay and should be used only when the user intends to select an area locally. Never guess between similarly ranked file_search paths.
         """
 
     static func main() async throws {
@@ -40,6 +40,7 @@ enum MacOSMCP {
         }
 
         let logger = Logger(label: "dev.mac-os-mcp")
+        let fileSearchService = FileSearchService()
         let clipboardStore = await MainActor.run { ClipboardStore() }
         let clipboardMonitor = Task { @MainActor in
             while !Task.isCancelled {
@@ -169,6 +170,46 @@ enum MacOSMCP {
                     return ToolResponse.image(
                         pngData: screenshot.pngData,
                         metadata: screenshot.metadata
+                    )
+                } catch {
+                    return ToolResponse.failure(error.localizedDescription)
+                }
+
+            case "file_search":
+                guard let query = params.arguments?["query"]?.stringValue else {
+                    return ToolResponse.failure("query is required.")
+                }
+                guard query.count <= 500 else {
+                    return ToolResponse.failure("query must not exceed 500 characters.")
+                }
+                let kindName = params.arguments?["kind"]?.stringValue ?? "directory"
+                guard let kind = FileSearchKind(rawValue: kindName) else {
+                    return ToolResponse.failure("kind must be directory, file, or any.")
+                }
+                let limit = params.arguments?["limit"]?.intValue ?? 10
+                guard (1...50).contains(limit) else {
+                    return ToolResponse.failure("limit must be between 1 and 50.")
+                }
+                let roots = params.arguments?["roots"]?.arrayValue?
+                    .compactMap(\.stringValue) ?? []
+                guard roots.count <= 20 else {
+                    return ToolResponse.failure("roots must contain at most 20 paths.")
+                }
+                let depth = params.arguments?["depth"]?.intValue ?? 1
+                guard (0...64).contains(depth) else {
+                    return ToolResponse.failure("depth must be between 0 and 64.")
+                }
+                do {
+                    return ToolResponse.success(
+                        try await fileSearchService.search(
+                            query: query,
+                            roots: roots,
+                            kind: kind,
+                            depth: depth,
+                            limit: limit,
+                            includeHidden: params.arguments?["includeHidden"]?.boolValue ?? false,
+                            refresh: params.arguments?["refresh"]?.boolValue ?? false
+                        )
                     )
                 } catch {
                     return ToolResponse.failure(error.localizedDescription)
