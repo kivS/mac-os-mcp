@@ -188,6 +188,56 @@ enum ToolCatalog {
             ]),
             annotations: readOnlyAnnotations,
             outputSchema: objectOutputSchema
+        ),
+        Tool(
+            name: "file_search",
+            title: "Fuzzy File Search",
+            description: "Fuzzy-searches file and folder names and full paths using a fast native local index. Defaults to directories at depth 0 or 1 under the user's home folder. Returns total, indexing, and ranking durations plus cache status.",
+            inputSchema: .object([
+                "type": "object",
+                "properties": .object([
+                    "query": .object([
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "Approximate name or path, such as 'oct col pages'. Tokens may match different path components."
+                    ]),
+                    "kind": .object([
+                        "type": "string",
+                        "enum": .array(["directory", "file", "any"]),
+                        "description": "Type of result to return. Defaults to directory."
+                    ]),
+                    "roots": .object([
+                        "type": "array",
+                        "items": .object(["type": "string"]),
+                        "maxItems": 20,
+                        "description": "Absolute or tilde-prefixed directory roots. Defaults to the user's home directory."
+                    ]),
+                    "limit": .object([
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 50,
+                        "description": "Maximum ranked candidates. Defaults to 10."
+                    ]),
+                    "depth": .object([
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 64,
+                        "description": "Maximum distance below each search root. 0 searches only the roots, 1 also searches immediate children, and so on. Defaults to 1."
+                    ]),
+                    "includeHidden": .object([
+                        "type": "boolean",
+                        "description": "Include hidden files and folders. Defaults to false."
+                    ]),
+                    "refresh": .object([
+                        "type": "boolean",
+                        "description": "Force rebuilding the cached index for these roots. Defaults to false; indexes otherwise live for 60 seconds."
+                    ])
+                ]),
+                "required": .array(["query"]),
+                "additionalProperties": false
+            ]),
+            annotations: readOnlyAnnotations,
+            outputSchema: objectOutputSchema
         )
     ]
 
@@ -214,4 +264,5 @@ enum ToolCatalog {
         idempotentHint: true,
         openWorldHint: false
     )
+
 }

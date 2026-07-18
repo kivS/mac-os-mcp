@@ -56,7 +56,11 @@ must be written to stderr so they cannot corrupt the protocol stream.
   responsive; request up to 8192 pixels with `maxPixelDimension` when needed.
 - `screenshot_select_area`: Show macOS's native rectangle selector; drag and
   release to capture, or press Escape to cancel.
-
+- `file_search`: Fuzzy-search local file and folder names and complete paths.
+  It defaults to directories at depth 0 or 1 under the home folder, accepts
+  narrower search roots and a configurable `depth` from 0 through 64, and
+  caches each native filesystem scan for 60 seconds. Results report total,
+  indexing, and ranking durations in milliseconds along with cache-hit status.
 Observation tools are read-only. Mutating tools such as `clipboard_write` are
 annotated accordingly. Results include text/structured content, and screenshots
 also include MCP image content. The server supplies usage and safety instructions
