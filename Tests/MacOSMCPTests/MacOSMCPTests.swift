@@ -43,6 +43,57 @@ func fuzzyMatcherRanksExactPrefixAndSubsequenceMatches() {
 }
 
 @Test
+func fileSearchDefaultsLoadEnvironmentAndAllowPerCallOverrides() throws {
+    let root = FileManager.default.temporaryDirectory
+        .appendingPathComponent("mac-os-mcp-defaults-\(UUID().uuidString)")
+    let overrideRoot = root.appendingPathComponent("override")
+    try FileManager.default.createDirectory(at: overrideRoot, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: root) }
+
+    let rootsData = try JSONEncoder().encode([root.path])
+    let defaults = try FileSearchDefaults(environment: [
+        FileSearchDefaults.rootsEnvironmentVariable: String(decoding: rootsData, as: UTF8.self),
+        FileSearchDefaults.depthEnvironmentVariable: "3",
+        FileSearchDefaults.kindEnvironmentVariable: "any"
+    ])
+
+    #expect(defaults.roots == [root.path])
+    #expect(defaults.depth == 3)
+    #expect(defaults.kind == .any)
+    #expect(defaults.roots(overriddenBy: [overrideRoot.path]) == [overrideRoot.path])
+    #expect(defaults.depth(overriddenBy: 7) == 7)
+    #expect(try defaults.kind(overriddenBy: "file") == .file)
+}
+
+@Test
+func fileSearchDefaultsUseBuiltInsWhenEnvironmentIsAbsent() throws {
+    let defaults = try FileSearchDefaults(environment: [:])
+
+    #expect(defaults.roots.isEmpty)
+    #expect(defaults.depth == 1)
+    #expect(defaults.kind == .directory)
+}
+
+@Test
+func fileSearchDefaultsRejectMalformedEnvironmentValues() {
+    #expect(throws: FileSearchDefaultsError.self) {
+        try FileSearchDefaults(environment: [
+            FileSearchDefaults.rootsEnvironmentVariable: "not-json"
+        ])
+    }
+    #expect(throws: FileSearchDefaultsError.self) {
+        try FileSearchDefaults(environment: [
+            FileSearchDefaults.depthEnvironmentVariable: "65"
+        ])
+    }
+    #expect(throws: FileSearchDefaultsError.self) {
+        try FileSearchDefaults(environment: [
+            FileSearchDefaults.kindEnvironmentVariable: "banana"
+        ])
+    }
+}
+
+@Test
 func fileSearchUsesRootsKindsAndTokenizedFuzzyMatching() async throws {
     let root = FileManager.default.temporaryDirectory
         .appendingPathComponent("mac-os-mcp-search-\(UUID().uuidString)")
