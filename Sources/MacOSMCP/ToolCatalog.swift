@@ -192,7 +192,7 @@ enum ToolCatalog {
         Tool(
             name: "file_search",
             title: "Fuzzy File Search",
-            description: "Fuzzy-searches file and folder names and full paths using a fast native local index. Defaults to directories at depth 0 or 1 under the user's home folder. Returns total, indexing, and ranking durations plus cache status.",
+            description: "Fuzzy-searches file and folder names and full paths using a fast native local index. Omitted roots, depth, and kind use the server's environment-backed defaults, then fall back to the home directory, depth 1, and directories. Returns total, indexing, and ranking durations plus cache status.",
             inputSchema: .object([
                 "type": "object",
                 "properties": .object([
@@ -204,13 +204,13 @@ enum ToolCatalog {
                     "kind": .object([
                         "type": "string",
                         "enum": .array(["directory", "file", "any"]),
-                        "description": "Type of result to return. Defaults to directory."
+                        "description": "Type of result to return. Overrides MAC_OS_MCP_FILE_SEARCH_KIND; otherwise defaults to directory."
                     ]),
                     "roots": .object([
                         "type": "array",
                         "items": .object(["type": "string"]),
                         "maxItems": 20,
-                        "description": "Absolute or tilde-prefixed directory roots. Defaults to the user's home directory."
+                        "description": "Absolute or tilde-prefixed directory roots. Overrides MAC_OS_MCP_FILE_SEARCH_ROOTS; otherwise defaults to the user's home directory."
                     ]),
                     "limit": .object([
                         "type": "integer",
@@ -222,7 +222,7 @@ enum ToolCatalog {
                         "type": "integer",
                         "minimum": 0,
                         "maximum": 64,
-                        "description": "Maximum distance below each search root. 0 searches only the roots, 1 also searches immediate children, and so on. Defaults to 1."
+                        "description": "Maximum distance below each search root. 0 searches only the roots, 1 also searches immediate children, and so on. Overrides MAC_OS_MCP_FILE_SEARCH_DEPTH; otherwise defaults to 1."
                     ]),
                     "includeHidden": .object([
                         "type": "boolean",

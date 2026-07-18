@@ -40,6 +40,15 @@ enum MacOSMCP {
         }
 
         let logger = Logger(label: "dev.mac-os-mcp")
+        let fileSearchDefaults: FileSearchDefaults
+        do {
+            fileSearchDefaults = try FileSearchDefaults()
+        } catch {
+            FileHandle.standardError.write(
+                Data("File search configuration error: \(error.localizedDescription)\n".utf8)
+            )
+            throw Exit.invalidEnvironment
+        }
         let fileSearchService = FileSearchService()
         let clipboardStore = await MainActor.run { ClipboardStore() }
         let clipboardMonitor = Task { @MainActor in
@@ -182,20 +191,27 @@ enum MacOSMCP {
                 guard query.count <= 500 else {
                     return ToolResponse.failure("query must not exceed 500 characters.")
                 }
-                let kindName = params.arguments?["kind"]?.stringValue ?? "directory"
-                guard let kind = FileSearchKind(rawValue: kindName) else {
-                    return ToolResponse.failure("kind must be directory, file, or any.")
+                let kind: FileSearchKind
+                do {
+                    kind = try fileSearchDefaults.kind(
+                        overriddenBy: params.arguments?["kind"]?.stringValue
+                    )
+                } catch {
+                    return ToolResponse.failure(error.localizedDescription)
                 }
                 let limit = params.arguments?["limit"]?.intValue ?? 10
                 guard (1...50).contains(limit) else {
                     return ToolResponse.failure("limit must be between 1 and 50.")
                 }
-                let roots = params.arguments?["roots"]?.arrayValue?
-                    .compactMap(\.stringValue) ?? []
+                let requestedRoots = params.arguments?["roots"]?.arrayValue?
+                    .compactMap(\.stringValue)
+                let roots = fileSearchDefaults.roots(overriddenBy: requestedRoots)
                 guard roots.count <= 20 else {
                     return ToolResponse.failure("roots must contain at most 20 paths.")
                 }
-                let depth = params.arguments?["depth"]?.intValue ?? 1
+                let depth = fileSearchDefaults.depth(
+                    overriddenBy: params.arguments?["depth"]?.intValue
+                )
                 guard (0...64).contains(depth) else {
                     return ToolResponse.failure("depth must be between 0 and 64.")
                 }
@@ -235,5 +251,6 @@ enum MacOSMCP {
 
     private enum Exit: Error {
         case invalidArguments
+        case invalidEnvironment
     }
 }

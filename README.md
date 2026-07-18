@@ -29,9 +29,20 @@ Configure an MCP client to launch the installed executable:
 ```json
 {
   "command": "/Users/you/mcps/mac-os-mcp",
-  "args": ["--stdio"]
+  "args": ["--stdio"],
+  "env": {
+    "MAC_OS_MCP_FILE_SEARCH_ROOTS": "[\"/Users/you/Projects\", \"~/Documents\"]",
+    "MAC_OS_MCP_FILE_SEARCH_DEPTH": "2",
+    "MAC_OS_MCP_FILE_SEARCH_KIND": "directory"
+  }
 }
 ```
+
+The file-search environment variables are optional. `ROOTS` must be a JSON array
+containing 1 through 20 existing directories, `DEPTH` must be from 0 through 64,
+and `KIND` must be `directory`, `file`, or `any`. Values passed directly to a
+`file_search` call override these defaults. Without either source, searches use
+the home directory, depth 1, and directories.
 
 The executable uses stdio exclusively for MCP messages. Operational diagnostics
 must be written to stderr so they cannot corrupt the protocol stream.
@@ -57,10 +68,11 @@ must be written to stderr so they cannot corrupt the protocol stream.
 - `screenshot_select_area`: Show macOS's native rectangle selector; drag and
   release to capture, or press Escape to cancel.
 - `file_search`: Fuzzy-search local file and folder names and complete paths.
-  It defaults to directories at depth 0 or 1 under the home folder, accepts
-  narrower search roots and a configurable `depth` from 0 through 64, and
-  caches each native filesystem scan for 60 seconds. Results report total,
-  indexing, and ranking durations in milliseconds along with cache-hit status.
+  It accepts environment-backed defaults, narrower per-call search roots, and a
+  configurable `depth` from 0 through 64, and caches each native filesystem scan
+  for 60 seconds. Results report total, indexing, and ranking durations in
+  milliseconds along with cache-hit status.
+
 Observation tools are read-only. Mutating tools such as `clipboard_write` are
 annotated accordingly. Results include text/structured content, and screenshots
 also include MCP image content. The server supplies usage and safety instructions
