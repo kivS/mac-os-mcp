@@ -238,6 +238,22 @@ enum ToolCatalog {
             ]),
             annotations: readOnlyAnnotations,
             outputSchema: objectOutputSchema
+        ),
+        Tool(
+            name: "shell_run",
+            title: "Run Bash",
+            description: "Executes a non-interactive Bash script. Use it to automate system actions, launch applications, open URLs and files, manage processes, inspect or modify local state, and operate command-line tools. Returns stdout, stderr, exit status, timing, truncation, and timeout state.",
+            inputSchema: commandInputSchema(includeArguments: false),
+            annotations: privilegedActionAnnotations,
+            outputSchema: objectOutputSchema
+        ),
+        Tool(
+            name: "applescript_run",
+            title: "Run AppleScript",
+            description: "Executes AppleScript. Use it to automate macOS applications, menus, windows, dialogs, system UI actions, and cross-application workflows. Optional arguments are passed to the script's run handler. Some UI automation may require macOS Automation or Accessibility permission.",
+            inputSchema: commandInputSchema(includeArguments: true),
+            annotations: privilegedActionAnnotations,
+            outputSchema: objectOutputSchema
         )
     ]
 
@@ -264,5 +280,50 @@ enum ToolCatalog {
         idempotentHint: true,
         openWorldHint: false
     )
+
+    private static let privilegedActionAnnotations = Tool.Annotations(
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: true
+    )
+
+    private static func commandInputSchema(includeArguments: Bool) -> Value {
+        var properties: [String: Value] = [
+            "script": .object([
+                "type": "string",
+                "maxLength": 100_000,
+                "description": "Script source to execute."
+            ]),
+            "workingDirectory": .object([
+                "type": "string",
+                "maxLength": 4_096,
+                "description": "Existing working directory. Defaults to CONDUCTOR_WORKSPACE_PATH when available, otherwise the server's current directory."
+            ]),
+            "timeoutSeconds": .object([
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 600,
+                "description": "Maximum execution time. Defaults to 60 seconds."
+            ])
+        ]
+        if includeArguments {
+            properties["arguments"] = .object([
+                "type": "array",
+                "items": .object([
+                    "type": "string",
+                    "maxLength": 10_000
+                ]),
+                "maxItems": 100,
+                "description": "Arguments passed to AppleScript's run handler. Defaults to an empty array."
+            ])
+        }
+        return .object([
+            "type": "object",
+            "properties": .object(properties),
+            "required": .array(["script"]),
+            "additionalProperties": false
+        ])
+    }
 
 }

@@ -72,6 +72,14 @@ must be written to stderr so they cannot corrupt the protocol stream.
   configurable `depth` from 0 through 64, and caches each native filesystem scan
   for 60 seconds. Results report total, indexing, and ranking durations in
   milliseconds along with cache-hit status.
+- `shell_run`: Run an arbitrary non-interactive Bash script with an optional
+  working directory and a timeout from 1 through 600 seconds.
+- `applescript_run`: Run arbitrary AppleScript with optional arguments, working
+  directory, and timeout. macOS may request Automation or Accessibility consent.
+
+`shell_run` and `applescript_run` are intentionally unrestricted execution
+tools. Scripts inherit the MCP server's environment and macOS user permissions;
+the timeout and output limits protect server responsiveness, not system access.
 
 Observation tools are read-only. Mutating tools such as `clipboard_write` are
 annotated accordingly. Results include text/structured content, and screenshots
@@ -92,6 +100,9 @@ For a browser-independent transport check, use Inspector CLI mode:
 npx @modelcontextprotocol/inspector --cli ./bin/dev --method tools/list
 npx @modelcontextprotocol/inspector --cli ./bin/dev \
   --method tools/call --tool-name whereami --tool-arg maxWindows=5
+npx @modelcontextprotocol/inspector --cli ./bin/dev \
+  --method tools/call --tool-name shell_run \
+  --tool-arg 'script=open https://example.com'
 ```
 
 Inspector 0.22.0 has a known web-proxy crash when its browser SSE connection is

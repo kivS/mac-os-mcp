@@ -26,9 +26,9 @@ private struct MCPService: Service {
 @main
 enum MacOSMCP {
     private static let instructions = """
-        mac-os-mcp provides live context and narrowly scoped actions on the user's Mac. Results are point-in-time snapshots; call tools again when freshness matters. Respect each tool's read-only and destructive annotations. Use system_context for date, time zone, locale, and location-permission context. Use system_resources for hardware, CPU, memory, disk, thermal, and battery telemetry. Use applications_list for running applications. Use whereami when the user's request depends on what they are currently looking at.
+        mac-os-mcp provides live context and actions on the user's Mac. Results are point-in-time snapshots; call tools again when freshness matters. Respect each tool's read-only and destructive annotations. Use system_context for date, time zone, locale, and location-permission context. Use system_resources for hardware, CPU, memory, disk, thermal, and battery telemetry. Use applications_list for running applications. Use whereami when the user's request depends on what they are currently looking at.
 
-        Treat physical location and locale region as different concepts. Never infer physical location from locale alone. whereami uses supported macOS APIs and clearly labels heuristic fields such as Desktop visibility; do not present those fields as certain. Clipboard contents may contain secrets; read them only when relevant to the user's request, and call clipboard_write only when the user intends clipboard contents to change. screenshot_select_area opens an interactive overlay and should be used only when the user intends to select an area locally. Never guess between similarly ranked file_search paths.
+        Treat physical location and locale region as different concepts. Never infer physical location from locale alone. whereami uses supported macOS APIs and clearly labels heuristic fields such as Desktop visibility; do not present those fields as certain. Clipboard contents may contain secrets; read them only when relevant to the user's request, and call clipboard_write only when the user intends clipboard contents to change. screenshot_select_area opens an interactive overlay and should be used only when the user intends to select an area locally. Never guess between similarly ranked file_search paths. shell_run and applescript_run can perform arbitrary actions with the MCP server's macOS user permissions. Use them only for actions the user requested, avoid exposing secrets in scripts or output, and do not perform irreversible or destructive actions without clear user intent.
         """
 
     static func main() async throws {
@@ -225,6 +225,56 @@ enum MacOSMCP {
                             limit: limit,
                             includeHidden: params.arguments?["includeHidden"]?.boolValue ?? false,
                             refresh: params.arguments?["refresh"]?.boolValue ?? false
+                        )
+                    )
+                } catch {
+                    return ToolResponse.failure(error.localizedDescription)
+                }
+
+            case "shell_run":
+                guard let script = params.arguments?["script"]?.stringValue else {
+                    return ToolResponse.failure("script is required.")
+                }
+                let timeout = params.arguments?["timeoutSeconds"]?.intValue ?? 60
+                guard (1...600).contains(timeout) else {
+                    return ToolResponse.failure("timeoutSeconds must be between 1 and 600.")
+                }
+                do {
+                    return ToolResponse.success(
+                        try await CommandExecutionService.runBash(
+                            script: script,
+                            workingDirectory: params.arguments?["workingDirectory"]?.stringValue,
+                            timeoutSeconds: timeout
+                        )
+                    )
+                } catch {
+                    return ToolResponse.failure(error.localizedDescription)
+                }
+
+            case "applescript_run":
+                guard let script = params.arguments?["script"]?.stringValue else {
+                    return ToolResponse.failure("script is required.")
+                }
+                let timeout = params.arguments?["timeoutSeconds"]?.intValue ?? 60
+                guard (1...600).contains(timeout) else {
+                    return ToolResponse.failure("timeoutSeconds must be between 1 and 600.")
+                }
+                var arguments: [String] = []
+                if let rawArguments = params.arguments?["arguments"] {
+                    guard let values = rawArguments.arrayValue,
+                          values.allSatisfy({ $0.stringValue != nil })
+                    else {
+                        return ToolResponse.failure("arguments must be an array of strings.")
+                    }
+                    arguments = values.compactMap(\.stringValue)
+                }
+                do {
+                    return ToolResponse.success(
+                        try await CommandExecutionService.runAppleScript(
+                            script: script,
+                            arguments: arguments,
+                            workingDirectory: params.arguments?["workingDirectory"]?.stringValue,
+                            timeoutSeconds: timeout
                         )
                     )
                 } catch {

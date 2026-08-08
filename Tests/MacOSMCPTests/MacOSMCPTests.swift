@@ -21,10 +21,68 @@ func exposesExpectedToolsAndAnnotations() {
         "clipboard_history_clear",
         "screenshot_capture",
         "screenshot_select_area",
-        "file_search"
+        "file_search",
+        "shell_run",
+        "applescript_run"
     ])
     #expect(ToolCatalog.tools.first { $0.name == "clipboard_write" }?.annotations.readOnlyHint == false)
     #expect(ToolCatalog.tools.first { $0.name == "system_context" }?.annotations.readOnlyHint == true)
+    #expect(ToolCatalog.tools.first { $0.name == "shell_run" }?.annotations.openWorldHint == true)
+    #expect(ToolCatalog.tools.first { $0.name == "shell_run" }?.annotations.destructiveHint == true)
+    #expect(ToolCatalog.tools.first { $0.name == "shell_run" }?.description?.contains("automate system actions") == true)
+    #expect(ToolCatalog.tools.first { $0.name == "applescript_run" }?.description?.contains("automate macOS applications") == true)
+}
+
+@Test
+func commandExecutionValidatesInputs() throws {
+    #expect(try CommandExecutionService.validatedScript("echo hello") == "echo hello")
+    #expect(try CommandExecutionService.validatedArguments(["one", "two"]) == ["one", "two"])
+    #expect(throws: CommandExecutionError.self) {
+        try CommandExecutionService.validatedScript("  \n")
+    }
+    #expect(throws: CommandExecutionError.self) {
+        try CommandExecutionService.validatedWorkingDirectory("/path/that/does/not/exist")
+    }
+}
+
+@Test
+func shellExecutionCapturesOutputAndExitStatus() async throws {
+    let result = try await CommandExecutionService.runBash(
+        script: "printf 'hello'; printf 'warning' >&2; exit 7",
+        workingDirectory: FileManager.default.temporaryDirectory.path,
+        timeoutSeconds: 5
+    )
+
+    #expect(result.stdout == "hello")
+    #expect(result.stderr == "warning")
+    #expect(result.exitCode == 7)
+    #expect(!result.timedOut)
+}
+
+@Test
+func shellExecutionTimesOut() async throws {
+    let result = try await CommandExecutionService.runBash(
+        script: "sleep 5",
+        workingDirectory: FileManager.default.temporaryDirectory.path,
+        timeoutSeconds: 1
+    )
+
+    #expect(result.timedOut)
+    #expect(result.terminationReason == "uncaughtSignal")
+}
+
+@Test
+func appleScriptExecutionReceivesArguments() async throws {
+    let result = try await CommandExecutionService.runAppleScript(
+        script: "on run argv\nreturn item 1 of argv\nend run",
+        arguments: ["hello from AppleScript"],
+        workingDirectory: FileManager.default.temporaryDirectory.path,
+        timeoutSeconds: 5
+    )
+
+    #expect(result.stdout.trimmingCharacters(in: .whitespacesAndNewlines) == "hello from AppleScript")
+    #expect(result.stderr.isEmpty)
+    #expect(result.exitCode == 0)
 }
 
 @Test
